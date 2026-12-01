@@ -2,6 +2,31 @@ import { useEffect, useRef, useState } from "react";
 import api from "./api/adafruitApi";
 import "./App.css";
 
+function interpretarBooleano(valor) {
+  if (valor === null || valor === undefined) return null;
+  const normalizado = String(valor).trim().toLowerCase();
+
+  if (normalizado === "true" || normalizado === "1" || normalizado === "on") {
+    return true;
+  }
+  if (normalizado === "false" || normalizado === "0" || normalizado === "off") {
+    return false;
+  }
+  return null;
+}
+
+function interpretarPercentual(valor) {
+  if (valor === null || valor === undefined) return null;
+  const texto = String(valor).trim();
+  if (texto === "") return null;
+
+  const numero = Number(texto);
+  if (!Number.isFinite(numero) || numero < 0 || numero > 100) {
+    return null;
+  }
+  return numero;
+}
+
 function App() {
   const [estadoLed, setEstadoLed] = useState(null);
   const [luminosidade, setLuminosidade] = useState(null);
@@ -22,34 +47,39 @@ function App() {
         api.getLED(),
         api.getLuminosidade(),
       ]);
-      const valorLED = String(respostaLED.data.value).trim().toLowerCase();
-      const valorLDR = Number(respostaLDR.data.value);
+      const valorLED = interpretarBooleano(respostaLED.data?.value);
+      const valorLDR = interpretarPercentual(respostaLDR.data?.value);
 
-      if (valorLED === "true" || valorLED === "false") {
-        setEstadoLed(valorLED === "true");
+      if (valorLED !== null) {
+        setEstadoLed(valorLED);
       }
-      if (Number.isFinite(valorLDR) && valorLDR >= 0 && valorLDR <= 100) {
+      if (valorLDR !== null) {
         setLuminosidade(valorLDR);
       }
 
       // Desafio final: consulta separada para não afetar LED e luminosidade
-      try {
-        const [respostaModo, respostaLimite] = await Promise.all([
-          api.getModo(),
-          api.getLimite(),
-        ]);
-        const valorModo = String(respostaModo.data.value).trim().toLowerCase();
-        const valorLimite = Number(respostaLimite.data.value);
+      const [resultadoModo, resultadoLimite] = await Promise.allSettled([
+        api.getModo(),
+        api.getLimite(),
+      ]);
 
-        if (valorModo === "true" || valorModo === "false") {
-          setModoAutomatico(valorModo === "true");
+      if (resultadoModo.status === "fulfilled") {
+        const valorModo = interpretarBooleano(resultadoModo.value.data?.value);
+        if (valorModo !== null) {
+          setModoAutomatico(valorModo);
+        } else {
+          setModoAutomatico((atual) => (atual === null ? false : atual));
         }
-        if (Number.isFinite(valorLimite) && valorLimite >= 0 && valorLimite <= 100) {
+      } else {
+        // Feed do desafio ainda sem dados: considera o modo manual
+        setModoAutomatico((atual) => (atual === null ? false : atual));
+      }
+
+      if (resultadoLimite.status === "fulfilled") {
+        const valorLimite = interpretarPercentual(resultadoLimite.value.data?.value);
+        if (valorLimite !== null) {
           setLimiteLuz(valorLimite);
         }
-      } catch (error) {
-        // Feeds do desafio ainda sem dados: considera o modo manual
-        setModoAutomatico((atual) => (atual === null ? false : atual));
       }
 
       setMensagem("Dados sincronizados");
