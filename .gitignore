@@ -1,0 +1,6 @@
+**/node_modules/
+**/.pio/
+**/.expo/
+**/dist/
+**/.env.local
+esp32-platformio/include/secrets.h
